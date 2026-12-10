@@ -2,21 +2,409 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>My Advent of AI Slop entry</title>
-    <meta name="description" content="Made for Advent of AI Slop, December 2026." />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0b0614" />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%94%A5%3C/text%3E%3C/svg%3E" />
+    <title>Fretfire: a browser rhythm game with real metal</title>
+    <meta
+      name="description"
+      content="A Guitar Hero-style rhythm game in your browser: five neon lanes, real metal tracks by Kevin MacLeod, charts built from the audio, Star Power, and a bot that shreds Expert flawlessly."
+    />
     <meta property="og:type" content="website" />
-    <meta property="og:title" content="My Advent of AI Slop entry" />
-    <meta property="og:description" content="Made for Advent of AI Slop, December 2026." />
+    <meta property="og:title" content="Fretfire: a browser rhythm game with real metal" />
+    <meta
+      property="og:description"
+      content="Five neon lanes, real metal tracks, flames on every hit. Watch the bot play a 209 BPM song flawlessly on Expert, then try to beat its score."
+    />
     <meta property="og:url" content="%VITE_SITE_URL%/" />
     <meta property="og:image" content="%VITE_SITE_URL%/preview.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <script type="module" src="./src/badge.ts"></script>
     <script type="module" src="./src/main.ts"></script>
+    <style>
+      :root {
+        --pink: #ff2bd6;
+        --cyan: #46e6ff;
+        --fire: #ff8a1c;
+        --gold: #ffe02a;
+        --ink: #0b0614;
+        --rock: 'Arial Black', 'Arial Bold', Impact, system-ui, sans-serif;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        background: var(--ink);
+        color: #fff;
+        font: 15px/1.4 system-ui, -apple-system, 'Segoe UI', sans-serif;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        display: block;
+        touch-action: none;
+      }
+      .overlay {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 3rem 1rem 1rem;
+        overflow-y: auto;
+        touch-action: pan-y;
+        background: radial-gradient(ellipse at center, rgba(11, 6, 20, 0.55), rgba(5, 2, 10, 0.88));
+      }
+      .overlay[hidden] {
+        display: none;
+      }
+      .panel {
+        width: min(560px, 100%);
+        margin: auto;
+        text-align: center;
+      }
+      .logo {
+        margin: 0;
+        font: 900 italic clamp(3rem, 13vw, 5.6rem) / 0.95 var(--rock);
+        letter-spacing: -0.03em;
+        background: linear-gradient(180deg, #fff6c8 0%, var(--gold) 30%, var(--fire) 60%, #ff2a48 100%);
+        -webkit-background-clip: text;
+        background-clip: text;
+        color: transparent;
+        filter: drop-shadow(0 0 18px rgba(255, 90, 30, 0.55)) drop-shadow(0 4px 0 #2a0610);
+      }
+      .tagline {
+        margin: 0.35rem 0 1.2rem;
+        color: #ffffffb0;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        font-size: 0.8rem;
+      }
+      h2 {
+        margin: 0 0 0.4rem;
+        font: 900 italic 2.1rem/1.05 var(--rock);
+        text-transform: uppercase;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 0.5rem;
+        min-height: 3rem;
+        padding: 0.6rem 1.4rem;
+        border: 2px solid var(--pink);
+        border-radius: 0.6rem;
+        background: rgba(255, 43, 214, 0.12);
+        font: 900 italic 1.05rem var(--rock);
+        text-transform: uppercase;
+        letter-spacing: 0.02em;
+        box-shadow: 0 0 18px rgba(255, 43, 214, 0.35), inset 0 0 12px rgba(255, 43, 214, 0.2);
+        transition: transform 0.08s, background 0.15s;
+      }
+      .btn:hover,
+      .btn:focus-visible {
+        background: rgba(255, 43, 214, 0.28);
+        outline: none;
+        transform: translateY(-1px);
+      }
+      .btn:active {
+        transform: translateY(1px) scale(0.98);
+      }
+      .btn.fire {
+        border-color: var(--fire);
+        background: linear-gradient(180deg, #ffcf3c, #ff6a14 60%, #d81c2c);
+        color: #1a0505;
+        text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+        box-shadow: 0 0 26px rgba(255, 120, 30, 0.6);
+      }
+      .btn.cyan {
+        border-color: var(--cyan);
+        background: rgba(70, 230, 255, 0.12);
+        box-shadow: 0 0 22px rgba(70, 230, 255, 0.4), inset 0 0 12px rgba(70, 230, 255, 0.2);
+      }
+      .btn.big {
+        width: 100%;
+        min-height: 3.6rem;
+        font-size: 1.25rem;
+      }
+      .row {
+        display: flex;
+        gap: 0.6rem;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-top: 0.9rem;
+      }
+      .songs {
+        display: grid;
+        gap: 0.5rem;
+        margin: 1.1rem 0 0.8rem;
+      }
+      .song {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 0.1rem 0.8rem;
+        padding: 0.65rem 0.9rem;
+        border: 2px solid #ffffff22;
+        border-radius: 0.6rem;
+        background: rgba(255, 255, 255, 0.04);
+        text-align: left;
+      }
+      .song b {
+        font: 900 italic 1.05rem var(--rock);
+      }
+      .song small {
+        color: #ffffff99;
+      }
+      .song .tier {
+        grid-row: span 2;
+        align-self: center;
+        font: 900 italic 0.75rem var(--rock);
+        text-transform: uppercase;
+        color: var(--gold);
+      }
+      .song[aria-pressed='true'] {
+        border-color: var(--gold);
+        background: rgba(255, 224, 42, 0.1);
+        box-shadow: 0 0 16px rgba(255, 224, 42, 0.3);
+      }
+      .diffs {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0.4rem;
+      }
+      .diff {
+        padding: 0.55rem 0.2rem;
+        border: 2px solid #ffffff22;
+        border-radius: 0.5rem;
+        background: rgba(255, 255, 255, 0.04);
+        font: 900 italic 0.9rem var(--rock);
+        text-transform: uppercase;
+      }
+      .diff[aria-pressed='true'] {
+        border-color: var(--d);
+        background: color-mix(in srgb, var(--d) 22%, transparent);
+        box-shadow: 0 0 14px color-mix(in srgb, var(--d) 50%, transparent);
+      }
+      details {
+        margin-top: 1rem;
+        text-align: left;
+        border: 1px solid #ffffff1f;
+        border-radius: 0.6rem;
+        padding: 0.5rem 0.9rem;
+        background: rgba(0, 0, 0, 0.3);
+      }
+      summary {
+        cursor: pointer;
+        font-weight: 700;
+      }
+      label {
+        display: block;
+        margin: 0.6rem 0 0.2rem;
+      }
+      input[type='range'] {
+        width: 100%;
+        accent-color: var(--pink);
+      }
+      .hint {
+        color: #ffffff99;
+        font-size: 0.82rem;
+      }
+      .credits {
+        margin-top: 1rem;
+        color: #ffffff80;
+        font-size: 0.75rem;
+      }
+      a {
+        color: var(--cyan);
+      }
+      kbd {
+        padding: 0 0.3em;
+        border: 1px solid #ffffff55;
+        border-radius: 0.25em;
+        font: 700 0.8em system-ui, sans-serif;
+      }
+      .bar {
+        height: 10px;
+        margin-top: 1rem;
+        border-radius: 5px;
+        background: #ffffff1a;
+        overflow: hidden;
+      }
+      .bar > div {
+        width: 0;
+        height: 100%;
+        background: linear-gradient(90deg, var(--pink), var(--fire));
+        transition: width 0.1s;
+      }
+      .stars {
+        margin: 0.4rem 0;
+        font-size: 2.6rem;
+        letter-spacing: 0.1em;
+        color: #ffffff2a;
+      }
+      .stars .on {
+        color: var(--gold);
+        text-shadow: 0 0 14px rgba(255, 200, 40, 0.8);
+      }
+      .bigscore {
+        font: 900 italic 2.8rem/1 var(--rock);
+      }
+      .stats {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0.3rem 1rem;
+        margin: 1rem auto 0;
+        max-width: 360px;
+        text-align: left;
+      }
+      .stats span:nth-child(even) {
+        text-align: right;
+        font-weight: 800;
+      }
+      .verdict {
+        margin-top: 0.9rem;
+        font: 900 italic 1.2rem var(--rock);
+        text-transform: uppercase;
+      }
+      .hud-btn {
+        position: fixed;
+        z-index: 2;
+        border: 2px solid #ffffff44;
+        border-radius: 50%;
+        width: 3rem;
+        height: 3rem;
+        background: rgba(10, 5, 20, 0.6);
+        font-size: 1.2rem;
+      }
+      .hud-btn[hidden] {
+        display: none;
+      }
+      #pauseBtn {
+        top: 2.4rem;
+        right: 0.8rem;
+        width: 2.4rem;
+        height: 2.4rem;
+        font-size: 0.9rem;
+      }
+      #spBtn {
+        right: 1rem;
+        top: 48%;
+        width: 4rem;
+        height: 4rem;
+        border-color: var(--cyan);
+        color: var(--cyan);
+        font-size: 1.6rem;
+        box-shadow: 0 0 22px rgba(70, 230, 255, 0.55);
+      }
+      #skipBtn {
+        position: fixed;
+        z-index: 2;
+        bottom: 1rem;
+        right: 1rem;
+        min-height: 2.4rem;
+        padding: 0.3rem 0.9rem;
+        font-size: 0.85rem;
+      }
+      #skipBtn[hidden] {
+        display: none;
+      }
+      @media (max-width: 759px) {
+        #pauseBtn {
+          top: auto;
+          right: auto;
+          bottom: 1rem;
+          left: 1rem;
+        }
+        #spBtn {
+          top: auto;
+          bottom: 30%;
+        }
+      }
+    </style>
   </head>
   <body>
     <!-- day: the day of December this was made for, 1 to 24. name: the title of that day. -->
     <advent-badge day="10" name="Musical instrument"></advent-badge>
-    <main id="app"></main>
+    <main id="app">
+      <canvas id="stage" aria-label="Rhythm game highway"></canvas>
+
+      <section class="overlay" id="menu">
+        <div class="panel">
+          <h1 class="logo">FRETFIRE</h1>
+          <p class="tagline">Five lanes · real metal · no mercy</p>
+          <button class="btn cyan big" id="demoBtn" type="button">▶ Watch the bot play</button>
+          <p class="hint" style="margin: 0.4rem 0 0">Summon the Rawk · 209 BPM · Expert · 100%</p>
+          <div class="songs" id="songs"></div>
+          <div class="diffs" id="diffs"></div>
+          <div class="row"><button class="btn fire big" id="playBtn" type="button">🔥 Rock!</button></div>
+          <details>
+            <summary>How to play &amp; settings</summary>
+            <p class="hint">
+              Hit <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> <kbd>F</kbd> <kbd>G</kbd> (or <kbd>1</kbd>–<kbd>5</kbd>) when a gem
+              crosses its ring, or tap the rings on a touch screen. Hold the key through long notes. Hit every star gem in a
+              phrase to fill Star Power, then press <kbd>Space</kbd> (or tap ⚡) for double points. Misses drain the rock
+              meter; if it hits zero, the crowd boos you off stage. <kbd>Esc</kbd> pauses.
+            </p>
+            <label for="offset">Audio offset: <b id="offsetVal">0 ms</b></label>
+            <input id="offset" type="range" min="-150" max="250" step="5" value="0" />
+            <p class="hint">Raise it if your hits are judged late (Bluetooth headphones often need +150 ms or more). The results screen shows your average timing.</p>
+            <label for="speed">Note speed: <b id="speedVal">1.0×</b></label>
+            <input id="speed" type="range" min="0.6" max="1.8" step="0.1" value="1" />
+          </details>
+          <p class="credits" id="credits"></p>
+        </div>
+      </section>
+
+      <section class="overlay" id="loading" hidden>
+        <div class="panel">
+          <h2 id="loadingTitle">Tuning guitars…</h2>
+          <p class="hint" id="loadingText">Loading the track</p>
+          <div class="bar"><div id="loadingBar"></div></div>
+        </div>
+      </section>
+
+      <section class="overlay" id="pause" hidden>
+        <div class="panel">
+          <h2>Paused</h2>
+          <div class="row">
+            <button class="btn fire" id="resumeBtn" type="button">Resume</button>
+            <button class="btn" id="restartBtn" type="button">Restart</button>
+            <button class="btn" id="quitBtn" type="button">Menu</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="overlay" id="results" hidden>
+        <div class="panel" id="resultsPanel"></div>
+      </section>
+
+      <section class="overlay" id="error" hidden>
+        <div class="panel">
+          <h2>Amp unplugged</h2>
+          <p id="errorText"></p>
+          <div class="row"><button class="btn" id="errorBtn" type="button">Menu</button></div>
+        </div>
+      </section>
+
+      <button class="hud-btn" id="pauseBtn" type="button" aria-label="Pause" hidden>❚❚</button>
+      <button class="hud-btn" id="spBtn" type="button" aria-label="Star Power" hidden>⚡</button>
+      <button class="btn cyan" id="skipBtn" type="button" hidden>Skip ▶▶</button>
+    </main>
   </body>
 </html>
