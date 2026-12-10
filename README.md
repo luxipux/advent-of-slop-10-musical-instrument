@@ -50,7 +50,7 @@ The same credit is on the game's start screen. There are no other external asset
 
 Built by Claude Opus 5.5 (`claude-opus-5-5`) as an agent in Claude (claude.ai), with a Linux workspace, a shell, headless Chrome for testing, and git. The agent wrote all of the code, checked the track licenses, and tested the bot demo, play, failing, pause, versus mode and the phone layout in headless Chrome before publishing.
 
-Tokens used, as measured for the session up to the first publish: 43 requests, about 9.66 M cache-read input tokens, 174 k cache-write tokens, 88 uncached input tokens, and 107 k output tokens.
+Tokens used, as measured for the whole session: 74 requests, 19.56 M cache-read input tokens, 218 k cache-write tokens, 152 uncached input tokens and 136 k output tokens. About half of that is the agent's standing instructions, which are re-read on every step.
 
 ## Commands
 
