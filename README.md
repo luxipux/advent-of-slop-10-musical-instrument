@@ -15,19 +15,19 @@ A Guitar Hero-style rhythm game in the browser, made for day 10 of [Advent of AI
 No hand-made charts. When a song loads, the browser decodes the mp3 and analyses it with its own FFT (`src/analysis.ts`):
 
 1. Onset strength in four bands (kick and bass, low guitar, guitar, snare and cymbals), as spectral flux with the local average removed.
-2. A constant-tempo beat grid: period and phase searched near the catalog BPM, so they line up best with the onsets.
-3. Notes go on that grid (quarters, eighths or sixteenths, by difficulty) where the onsets are strongest, at a density set by the difficulty (`src/chart.ts`). Lanes follow the pitch of the guitar range, ranked against the surrounding few seconds. Chords land on big kick and crash hits, and Expert has triple chords on downbeats. A note becomes a long note while the guitar keeps ringing with no new attack, and two bars in every eight are Star Power phrases.
+2. A constant-tempo beat grid: period and phase searched near the song's BPM, so they line up best with the onsets. On the three tracks this lands on 150.00, 175.0 and 209.00 BPM, with the phase within about 10 ms.
+3. Notes go on that grid (quarters, eighths or sixteenths, by difficulty) where the onsets are strongest, at a density set by the difficulty (`src/chart.ts`). Lanes follow the pitch of the guitar range, ranked against the surrounding few seconds. Chords land on big kick and crash hits, and Expert has triple chords on downbeats. A note becomes a long note while the guitar keeps ringing with no new attack (for songs where the rhythm guitar never stops chugging, "no new attack" is measured against the song's own calmest stretches), and two bars in every eight are Star Power phrases.
 
 The same audio always gives the same chart, so the bot and the player face identical notes.
 
 ## Sources
 
-All music is by Kevin MacLeod, from the [incompetech catalog](https://incompetech.com/music/royalty-free/), under the [Creative Commons Attribution 4.0 license](https://creativecommons.org/licenses/by/4.0/). The license was confirmed in the catalog's track data and the [incompetech FAQ](https://incompetech.com/music/royalty-free/faq.html), which says all of his music is offered under CC BY 4.0. The files in `public/audio/` were re-encoded to 160 kbps MP3 and renamed; the audio is otherwise unchanged.
+All music is by Kevin MacLeod, from the [incompetech catalog](https://incompetech.com/music/royalty-free/), under the [Creative Commons Attribution 4.0 license](https://creativecommons.org/licenses/by/4.0/). The license was confirmed in the catalog's track data and the [incompetech FAQ](https://incompetech.com/music/royalty-free/faq.html), which says all of his music is offered under CC BY 4.0. The files in `public/audio/` are the incompetech MP3s, renamed. Metalmania (256 kbps) and Summon the Rawk (320 kbps) were re-encoded to 160 kbps to keep each file under 5 MB; Burn The World Waltz was already 160 kbps and is unchanged. Nothing else was edited.
 
 | File | Track | BPM | Source |
 | --- | --- | --- | --- |
 | `public/audio/metalmania.mp3` | Metalmania (2017) | 150 | [incompetech, ISRC USUAN1700023](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1700023) |
-| `public/audio/burn-the-world-waltz.mp3` | Burn The World Waltz (2021), featuring Alexander Nakarada | 177, 3/4 | [incompetech, ISRC USUAN2100009](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2100009) |
+| `public/audio/burn-the-world-waltz.mp3` | Burn The World Waltz (2021), featuring Alexander Nakarada | 175, 3/4 (the catalog says 177; the audio measures 175) | [incompetech, ISRC USUAN2100009](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN2100009) |
 | `public/audio/summon-the-rawk.mp3` | Summon the Rawk (2012) | 209 | [incompetech, ISRC USUAN1200050](https://incompetech.com/music/royalty-free/index.html?isrc=USUAN1200050) |
 
 Attribution, as the license asks:

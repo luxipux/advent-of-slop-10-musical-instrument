@@ -42,15 +42,17 @@ interface Params {
   chordRate: number;
   tripleRate: number;
   sustainGap: number;
+  sustainRate: number; // share of notes that should become long notes, at least
+  densityWeight: number; // how much the song's density applies at this difficulty
   maxJump: number;
   lookahead: number;
 }
 
 const PARAMS: Record<Difficulty, Params> = {
-  Easy: { lanes: 3, maxSub: 1, minGap: 0.5, nps: 1.4, minStrength: 0.3, chordRate: 0, tripleRate: 0, sustainGap: 0.9, maxJump: 2, lookahead: 1.9 },
-  Medium: { lanes: 4, maxSub: 2, minGap: 0.26, nps: 2.6, minStrength: 0.24, chordRate: 0.07, tripleRate: 0, sustainGap: 0.75, maxJump: 2, lookahead: 1.55 },
-  Hard: { lanes: 5, maxSub: 2, minGap: 0.15, nps: 4.3, minStrength: 0.18, chordRate: 0.14, tripleRate: 0, sustainGap: 0.6, maxJump: 3, lookahead: 1.25 },
-  Expert: { lanes: 5, maxSub: 4, minGap: 0.068, nps: 7.4, minStrength: 0.12, chordRate: 0.2, tripleRate: 0.3, sustainGap: 0.5, maxJump: 4, lookahead: 1.0 },
+  Easy: { lanes: 3, maxSub: 1, minGap: 0.5, nps: 1.4, minStrength: 0.3, chordRate: 0, tripleRate: 0, sustainGap: 0.9, sustainRate: 0.06, densityWeight: 0.3, maxJump: 2, lookahead: 1.9 },
+  Medium: { lanes: 4, maxSub: 2, minGap: 0.26, nps: 2.6, minStrength: 0.24, chordRate: 0.07, tripleRate: 0, sustainGap: 0.75, sustainRate: 0.05, densityWeight: 0.5, maxJump: 2, lookahead: 1.55 },
+  Hard: { lanes: 5, maxSub: 2, minGap: 0.14, nps: 4.3, minStrength: 0.18, chordRate: 0.14, tripleRate: 0, sustainGap: 0.6, sustainRate: 0.045, densityWeight: 0.8, maxJump: 3, lookahead: 1.25 },
+  Expert: { lanes: 5, maxSub: 4, minGap: 0.068, nps: 7.4, minStrength: 0.12, chordRate: 0.2, tripleRate: 0.3, sustainGap: 0.5, sustainRate: 0.04, densityWeight: 1, maxJump: 4, lookahead: 1.0 },
 };
 
 interface Slot {
@@ -101,7 +103,7 @@ export function buildChart(an: Analysis, song: Song, difficulty: Difficulty): Ch
   }
 
   // Strongest onsets first, keeping notes at least minGap apart.
-  const target = Math.round(p.nps * song.density * active);
+  const target = Math.round(p.nps * (1 + (song.density - 1) * p.densityWeight) * active);
   const taken = new Map<number, Slot>();
   const free = (index: number): boolean => {
     for (let k = index - gapSlots + 1; k < index + gapSlots; k++) if (taken.has(k)) return false;
@@ -186,19 +188,35 @@ export function buildChart(an: Analysis, song: Song, difficulty: Difficulty): Ch
 
   // Long notes: after a note, while the guitar keeps ringing with no new guitar attack, the note is held and
   // the drum-only hits under it are dropped. Otherwise a long gap before the next note can still ring out.
+  // How long the guitar rings after time t with no attack stronger than `attack`.
+  const ringFor = (t: number, attack: number): number => {
+    const startTone = sampleAt(an.tone, an.fps, t + 0.05);
+    if (startTone < 0.45) return 0;
+    const limit = Math.min(t + 6, an.duration - 0.2);
+    let e = t + 0.08;
+    while (e < limit) {
+      if (peakNear(an.guitar, an.fps, e, 0.012) > attack) break;
+      if (sampleAt(an.tone, an.fps, e) < startTone * 0.6) break;
+      e += 0.01;
+    }
+    return e - t;
+  };
+  // Songs with constant rhythm-guitar chugging never go fully quiet, so the attack level that ends a long note
+  // is raised until the song's calmest stretches give enough long notes.
+  const wanted = Math.max(3, Math.round(groups.length * p.sustainRate));
+  let attack = 0.38;
+  for (const level of [0.38, 0.5, 0.65, 0.8, 1.0]) {
+    attack = level;
+    let count = 0;
+    for (const g of groups) if (ringFor(g.time, level) >= p.sustainGap && ++count >= wanted) break;
+    if (count >= wanted) break;
+  }
   const kept: Group[] = [];
   for (let i = 0; i < groups.length; i++) {
     const g = groups[i]!;
     kept.push(g);
-    const startTone = sampleAt(an.tone, an.fps, g.time + 0.05);
-    if (startTone < 0.45) continue;
-    const limit = Math.min(g.time + 6, an.duration - 0.2);
-    let e = g.time + 0.08;
-    while (e < limit) {
-      if (peakNear(an.guitar, an.fps, e, 0.012) > 0.38) break;
-      if (sampleAt(an.tone, an.fps, e) < startTone * 0.6) break;
-      e += 0.01;
-    }
+    const ring = ringFor(g.time, attack);
+    const e = g.time + ring;
     const nextTime = i + 1 < groups.length ? groups[i + 1]!.time : an.duration;
     if (e - g.time >= p.sustainGap) {
       const end = e - Math.max(0.1, P * 0.35);

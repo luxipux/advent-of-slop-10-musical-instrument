@@ -96,11 +96,13 @@ export class Renderer {
   private shake = 0;
   private hype = 0.5;
   private bg: CanvasGradient | null = null;
+  private highwayFill: CanvasGradient | null = null;
+  private laneFills: CanvasGradient[] = [];
   speed = 1;
 
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext('2d', { alpha: false })!;
-    for (const c of ['#fff6c8', '#ffd23c', '#ff8a1c', '#ff3a14', STAR_BLUE, '#ffffff']) this.glows.set(c, makeGlow(c));
+    for (const c of ['#fff6c8', '#ffd23c', '#ff8a1c', '#ff3a14', STAR_BLUE, '#ffffff', ...LANE_COLORS]) this.glows.set(c, makeGlow(c));
     this.resize();
     window.addEventListener('resize', () => this.resize());
   }
@@ -124,6 +126,18 @@ export class Renderer {
     this.bg.addColorStop(0, '#2a0f45');
     this.bg.addColorStop(0.45, '#12081f');
     this.bg.addColorStop(1, '#040208');
+    const far = this.project(1, 0).y;
+    const near = this.project(-0.14, 0).y;
+    this.highwayFill = ctx.createLinearGradient(0, far, 0, near);
+    this.highwayFill.addColorStop(0, 'rgba(14,8,26,0)');
+    this.highwayFill.addColorStop(0.18, 'rgba(14,8,26,0.9)');
+    this.highwayFill.addColorStop(1, 'rgba(8,6,14,0.97)');
+    this.laneFills = LANE_COLORS.map((c) => {
+      const g = ctx.createLinearGradient(0, far, 0, near);
+      g.addColorStop(0, rgba(c, 0));
+      g.addColorStop(1, rgba(c, 1));
+      return g;
+    });
     this.fans = [];
     for (let row = 0; row < 2; row++) {
       const spacing = row === 0 ? 34 : 26;
@@ -360,11 +374,7 @@ export class Renderer {
     const b = this.project(dNear, 1.06);
     const c = this.project(1, 1.06);
     const d = this.project(1, -1.06);
-    const fill = ctx.createLinearGradient(0, c.y, 0, a.y);
-    fill.addColorStop(0, 'rgba(14,8,26,0)');
-    fill.addColorStop(0.18, 'rgba(14,8,26,0.9)');
-    fill.addColorStop(1, 'rgba(8,6,14,0.97)');
-    ctx.fillStyle = fill;
+    ctx.fillStyle = this.highwayFill ?? '#0e081a';
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
@@ -380,16 +390,15 @@ export class Renderer {
       const p1 = this.project(dNear, l + 0.2);
       const p2 = this.project(1, l + 0.2);
       const p3 = this.project(1, l - 0.2);
-      const g = ctx.createLinearGradient(0, p2.y, 0, p0.y);
-      g.addColorStop(0, rgba(LANE_COLORS[lane]!, 0));
-      g.addColorStop(1, rgba(LANE_COLORS[lane]!, 0.07 + this.flash[lane]! * 0.18));
-      ctx.fillStyle = g;
+      ctx.fillStyle = this.laneFills[lane] ?? '#000';
+      ctx.globalAlpha = 0.07 + this.flash[lane]! * 0.18;
       ctx.beginPath();
       ctx.moveTo(p0.x, p0.y);
       ctx.lineTo(p1.x, p1.y);
       ctx.lineTo(p2.x, p2.y);
       ctx.lineTo(p3.x, p3.y);
       ctx.fill();
+      ctx.globalAlpha = 1;
     }
     ctx.lineWidth = 1;
     ctx.strokeStyle = 'rgba(255,255,255,0.09)';
@@ -425,13 +434,16 @@ export class Renderer {
     // Neon rails.
     const rail = star ? STAR_BLUE : '#ff2bd6';
     ctx.save();
-    ctx.shadowColor = rail;
-    ctx.shadowBlur = 14 + 14 * pulse;
-    ctx.strokeStyle = rail;
-    ctx.lineWidth = 3;
     for (const side of [-1.06, 1.06]) {
       const p0 = this.project(dNear, side);
       const p1 = this.project(1, side);
+      ctx.strokeStyle = rgba(rail, 0.12 + 0.18 * pulse);
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(p0.x, p0.y);
+      ctx.lineTo(p1.x, p1.y);
+      ctx.stroke();
+      ctx.lineWidth = 3;
       const g = ctx.createLinearGradient(0, p1.y, 0, p0.y);
       g.addColorStop(0, rgba(rail, 0));
       g.addColorStop(0.3, rgba(rail, 0.9));
@@ -447,16 +459,15 @@ export class Renderer {
     // Strum bar.
     const l = this.project(0, -1.06);
     const r = this.project(0, 1.06);
-    ctx.save();
-    ctx.shadowColor = star ? STAR_BLUE : '#ffffff';
-    ctx.shadowBlur = 10 + 10 * pulse;
-    ctx.strokeStyle = star ? 'rgba(150,245,255,0.85)' : 'rgba(255,255,255,0.6)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = star ? `rgba(70,230,255,${0.15 + 0.2 * pulse})` : `rgba(255,255,255,${0.08 + 0.14 * pulse})`;
+    ctx.lineWidth = 12;
     ctx.beginPath();
     ctx.moveTo(l.x, l.y);
     ctx.lineTo(r.x, r.y);
     ctx.stroke();
-    ctx.restore();
+    ctx.strokeStyle = star ? 'rgba(150,245,255,0.85)' : 'rgba(255,255,255,0.6)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
   }
 
   private drawNotes(game: Game, chart: Chart, time: number, star: boolean): void {
@@ -512,10 +523,6 @@ export class Renderer {
       right.push(this.project(dd, xn + width + wob));
     }
     ctx.save();
-    if (held) {
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 16;
-    }
     ctx.fillStyle = rgba(color, dead ? 0.5 : 0.85);
     ctx.beginPath();
     left.forEach((p, k) => (k === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
@@ -554,12 +561,12 @@ export class Renderer {
       ctx.save();
       ctx.translate(p.x, p.y);
       ctx.scale(1, 0.55);
-      ctx.shadowColor = '#ffffff';
-      ctx.shadowBlur = 12;
+      ctx.fillStyle = 'rgba(255,255,255,0.3)';
+      this.starPath(rx * 1.45);
+      ctx.fill();
       ctx.fillStyle = color;
       this.starPath(rx * 1.25);
       ctx.fill();
-      ctx.shadowBlur = 0;
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       this.starPath(rx * 0.6);
       ctx.fill();
@@ -609,9 +616,15 @@ export class Renderer {
       ctx.beginPath();
       ctx.ellipse(x, y + ry * 0.35, rx * 1.08, ry * 1.1, 0, 0, Math.PI * 2);
       ctx.fill();
+      const glowAlpha = pressed ? 0.75 : 0.15 + flash * 0.7;
+      if (glowAlpha > 0.01) {
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = glowAlpha;
+        ctx.drawImage(this.glows.get(color)!, x - rx * 1.5, y - rx * 0.9, rx * 3, rx * 1.8);
+        ctx.restore();
+      }
       ctx.save();
-      ctx.shadowColor = color;
-      ctx.shadowBlur = pressed ? 22 : 6 + flash * 20;
       ctx.lineWidth = Math.max(3, rx * 0.16);
       ctx.strokeStyle = color;
       ctx.fillStyle = pressed ? rgba(color, 0.85) : rgba(color, 0.12 + flash * 0.5);
@@ -712,7 +725,7 @@ export class Renderer {
     ctx.fillRect(pad, top + pad + 23 * u, barW * clamp(hud.progress), 4 * u);
     this.text(`${hud.difficulty.toUpperCase()}${hud.demo ? ' · BOT' : ''}`, pad + barW + 8 * u, top + pad + 28 * u, 11 * u, hud.demo ? '#46e6ff' : '#ffb43c');
     const y = top + pad + 66 * u;
-    this.text(Math.round(game.score).toLocaleString('en-US'), pad, y, 34 * u, '#ffffff', 'left', 8);
+    this.text(Math.round(game.score).toLocaleString('en-US'), pad, y, 34 * u, '#ffffff');
     const acc = `${(game.accuracy * 100).toFixed(1)}%`;
     this.text(acc, pad, y + 22 * u, 14 * u, '#ffffffaa');
     if (hud.botScore !== null) {
@@ -739,13 +752,11 @@ export class Renderer {
     ctx.stroke();
     const toNext = Math.min(4, 1 + Math.floor(game.combo / 10)) >= 4 ? 1 : (game.combo % 10) / 10;
     ctx.strokeStyle = multColor;
-    ctx.shadowColor = multColor;
-    ctx.shadowBlur = 10 + 10 * pulse;
     ctx.beginPath();
     ctx.arc(mx, my, radius, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * toNext);
     ctx.stroke();
     ctx.restore();
-    this.text(`×${mult}`, mx, my + radius * 0.3, radius * 0.83, multColor, 'center', mult > 1 ? 10 : 0);
+    this.text(`×${mult}`, mx, my + radius * 0.3, radius * 0.83, multColor, 'center');
     this.text(`${game.combo}`, mx, my + radius + 24 * u, 22 * u, '#ffffff', 'center');
     this.text('STREAK', mx, my + radius + 38 * u, 10 * u, '#ffffff99', 'center');
 
@@ -768,8 +779,6 @@ export class Renderer {
     }
     const angle = Math.PI + clamp(game.rock) * Math.PI;
     ctx.strokeStyle = '#ffffff';
-    ctx.shadowColor = '#ffffff';
-    ctx.shadowBlur = 8;
     ctx.lineWidth = 4 * u;
     ctx.beginPath();
     ctx.moveTo(rx, ry);
@@ -787,10 +796,7 @@ export class Renderer {
     ctx.fillRect(rx - sw / 2, sy, sw, 9 * u);
     ctx.save();
     ctx.fillStyle = STAR_BLUE;
-    if (game.star >= 0.5) {
-      ctx.shadowColor = STAR_BLUE;
-      ctx.shadowBlur = 8 + 12 * pulse;
-    }
+    if (game.star >= 0.5) ctx.globalAlpha = 0.7 + 0.3 * pulse;
     ctx.fillRect(rx - sw / 2, sy, sw * clamp(game.star), 9 * u);
     ctx.restore();
     ctx.fillStyle = 'rgba(0,0,0,0.6)';
@@ -821,7 +827,7 @@ export class Renderer {
     }
     if (hud.demo) {
       ctx.globalAlpha = 0.6 + 0.4 * pulse;
-      this.text('▶ BOT IS SHREDDING', this.cx, this.topY - 14 * u, 16 * u, '#46e6ff', 'center', 10);
+      this.text('▶ BOT IS SHREDDING', this.cx, this.topY - 14 * u, 16 * u, '#46e6ff', 'center');
       ctx.globalAlpha = 1;
     }
   }

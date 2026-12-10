@@ -1,5 +1,6 @@
 // The three tracks. All by Kevin MacLeod (incompetech.com), licensed CC BY 4.0; see README "Sources".
-// bpm comes from the incompetech catalog; the exact beat period and phase are measured from the audio itself.
+// bpm is a starting point (from the incompetech catalog, checked against the audio); the exact beat period and phase
+// are measured from the audio itself, within 1.5% of it.
 
 export interface Song {
   id: string;
@@ -31,7 +32,7 @@ export const SONGS: Song[] = [
     title: 'Burn The World Waltz',
     artist: 'Kevin MacLeod feat. Alexander Nakarada',
     file: 'burn-the-world-waltz.mp3',
-    bpm: 177,
+    bpm: 175, // the incompetech catalog says 177; the audio measures 175.0
     beatsPerBar: 3,
     tier: 'Headbanger',
     density: 0.95,
